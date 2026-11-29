@@ -19,7 +19,7 @@
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen pb-[calc(6rem+env(safe-area-inset-bottom))] transition-colors">
 
-  <!-- Toast 通知容器 -->
+  <!-- Toast 通知容器（單條覆寫，避免手機畫面疊滿） -->
   <div id="toast-container" aria-live="polite" class="fixed top-[calc(1rem+env(safe-area-inset-top))] right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- 頂部導覽列 -->
@@ -58,7 +58,7 @@
 
   <main class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
 
-    <!-- 未設定引導橫幅（含新裝置一鍵匯入配對碼入口） -->
+    <!-- 未設定引導橫幅 -->
     <section id="setup-banner" class="hidden rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="text-sm text-amber-900 dark:text-amber-200">
         <p class="font-semibold">尚未設定 GitHub 私有庫連線</p>
@@ -384,11 +384,11 @@
       <!-- 匯入區塊 -->
       <form id="form-pair-import" class="hidden space-y-4">
         <p class="text-xs text-slate-600 dark:text-slate-400">
-          貼上從電腦產生的 <span class="font-mono font-semibold">SUBCALL1:...</span> 配對碼並輸入同一組臨時密碼，系統會自動解密並連線私有庫。
+          貼上從電腦產生的 <span class="font-mono font-semibold">SUBCALL1....</span> 配對碼並輸入同一組臨時密碼，系統會自動解密並連線私有庫。
         </p>
         <div>
           <label for="pair-import-code" class="block text-xs font-semibold mb-1">加密配對碼</label>
-          <textarea id="pair-import-code" rows="4" required placeholder="貼上 SUBCALL1: 開頭的配對碼..."
+          <textarea id="pair-import-code" rows="4" required placeholder="貼上 SUBCALL1. 開頭的配對碼..."
             class="w-full px-3 py-2 text-xs font-mono break-all rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
         </div>
         <div>
@@ -412,7 +412,7 @@
       const DEFAULT_RATES = { MOP: 1, HKD: 1.03, USD: 8.05, JPY: 0.053, CNY: 1.12, TWD: 0.25 };
       const CACHE_KEY = 'st_data_cache_v1';
       const CFG_KEY = 'st_gh_config';
-      const PAIR_PREFIX = 'SUBCALL1:';
+      const PAIR_PREFIX = 'SUBCALL1.';
       const PBKDF2_ITERATIONS = 250000;
 
       const CATEGORY_LABELS = {
@@ -566,13 +566,20 @@
       }
 
       async function decryptPairingPayload(codeText, password) {
-        const compact = String(codeText || '').replace(/\s+/g, '');
-        if (!compact.startsWith(PAIR_PREFIX)) {
-          throw new Error('配對碼格式不正確（應以 SUBCALL1: 開頭）');
+        const normalized = String(codeText || '')
+          .replace(/[\u200B-\u200F\uFEFF]/g, '')
+          .replace(/：/g, ':')
+          .replace(/\s+/g, '');
+
+        // 僅對前綴忽略大小寫，保留後方 Base64 密文原始大小寫，同時相容 "." 與舊版 ":"
+        const match = normalized.match(/subcall1[.:]([A-Za-z0-9+/]+={0,2})/i);
+        if (!match) {
+          throw new Error('找不到有效的配對碼，請確認是否貼成了 PAT 或複製不完整');
         }
+
         let combined;
         try {
-          combined = base64ToBytes(compact.slice(PAIR_PREFIX.length));
+          combined = base64ToBytes(match[1]);
         } catch {
           throw new Error('配對碼內容受損或不完整，請重新複製');
         }
@@ -588,7 +595,7 @@
         try {
           plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipherBytes);
         } catch {
-          throw new Error('解密失敗：臨時密碼錯誤或配對碼被截斷');
+          throw new Error('解密失敗：臨時密碼錯誤，或密文在傳輸過程被改動大小寫');
         }
 
         const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
@@ -665,6 +672,8 @@
       }
 
       function toast(message, type = 'info') {
+        const container = $('toast-container');
+        container.innerHTML = '';
         const colors = {
           info: 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900',
           success: 'bg-emerald-600 text-white',
@@ -673,7 +682,7 @@
         const el = document.createElement('div');
         el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${colors[type] || colors.info}`;
         el.textContent = message;
-        $('toast-container').appendChild(el);
+        container.appendChild(el);
         setTimeout(() => el.remove(), 4200);
       }
 
