@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>訂閱與到期追蹤</title>
   <link rel="manifest" href="./manifest.json" />
+  <!-- 若需要清晰的 iOS 桌面圖示，請在同目錄補上 180x180 的 icon-180.png -->
+  <link rel="apple-touch-icon" href="./icon-180.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = { darkMode: 'class' };
@@ -16,19 +18,19 @@
     }
   </script>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen pb-24 transition-colors">
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen pb-[calc(6rem+env(safe-area-inset-bottom))] transition-colors">
 
   <!-- Toast 通知容器 -->
-  <div id="toast-container" aria-live="polite" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" aria-live="polite" class="fixed top-[calc(1rem+env(safe-area-inset-top))] right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- 頂部導覽列 -->
-  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+  <!-- 頂部導覽列（已含 iPhone 動態島安全區域內距） -->
+  <header class="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-white/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200 dark:border-slate-800">
     <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center font-bold text-sm shrink-0">ST</div>
         <div class="truncate">
           <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">訂閱與到期追蹤</h1>
-          <p id="sync-status" class="text-xs text-slate-500 dark:text-slate-400 truncate">尚未連線至私有庫</p>
+          <p id="sync-status" class="text-xs text-slate-500 dark:text-slate-400 truncate">初始化中...</p>
         </div>
       </div>
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -61,12 +63,15 @@
     <section id="setup-banner" class="hidden rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="text-sm text-amber-900 dark:text-amber-200">
         <p class="font-semibold">尚未設定 GitHub 私有庫連線</p>
-        <p class="text-xs mt-0.5 opacity-90">請點擊「設定」填入使用者名稱、私有庫名稱與 Fine-grained PAT 以同步資料。</p>
+        <p class="text-xs mt-0.5 opacity-90">請點擊「設定」填入帳號、私有庫名稱與 Fine-grained PAT 以同步資料。</p>
       </div>
       <button id="btn-banner-settings" type="button" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium shrink-0">
         立即設定
       </button>
     </section>
+
+    <!-- 匯率缺失或排程逾時警示橫幅 -->
+    <section id="health-banner" class="hidden rounded-2xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs text-rose-800 dark:text-rose-200 flex items-center justify-between gap-2"></section>
 
     <!-- 摘要儀表板 -->
     <section aria-label="支出與到期摘要" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -84,6 +89,11 @@
       </article>
     </section>
 
+    <!-- 排程狀態列（當 data.json 有 meta.last_checked_at 時顯示） -->
+    <div id="cron-meta-bar" class="hidden text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between px-1">
+      <span id="cron-meta-text"></span>
+    </div>
+
     <!-- 分頁與篩選列 -->
     <section aria-label="清單分類與篩選" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <nav role="tablist" aria-label="項目類型分頁" class="grid grid-cols-2 p-1 rounded-xl bg-slate-200/80 dark:bg-slate-800/80 w-full sm:w-auto">
@@ -98,8 +108,8 @@
       </nav>
 
       <div class="flex items-center gap-2">
-        <input id="search-input" type="search" placeholder="搜尋名稱或備註..." aria-label="搜尋項目"
-          class="w-full sm:w-48 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        <input id="search-input" type="search" placeholder="搜尋名稱、網站或備註..." aria-label="搜尋項目"
+          class="w-full sm:w-52 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
         <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 shrink-0 cursor-pointer select-none">
           <input id="toggle-inactive" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
           顯示已停用
@@ -113,7 +123,7 @@
 
   <!-- 浮動快速新增按鈕 -->
   <button id="btn-add" type="button" aria-label="新增訂閱或到期項目"
-    class="fixed right-5 bottom-6 z-30 w-14 h-14 rounded-full bg-sky-600 hover:bg-sky-700 active:scale-95 text-white shadow-lg shadow-sky-600/30 flex items-center justify-center transition focus:outline-none focus:ring-4 focus:ring-sky-500/40">
+    class="fixed right-5 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-30 w-14 h-14 rounded-full bg-sky-600 hover:bg-sky-700 active:scale-95 text-white shadow-lg shadow-sky-600/30 flex items-center justify-center transition focus:outline-none focus:ring-4 focus:ring-sky-500/40">
     <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
     </svg>
@@ -121,7 +131,7 @@
 
   <!-- Modal 1: 新增 / 編輯項目 -->
   <div id="modal-item" role="dialog" aria-modal="true" aria-labelledby="modal-item-title" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto p-5 sm:p-6">
+    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto p-5 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       <div class="flex items-center justify-between mb-4">
         <h2 id="modal-item-title" class="text-lg font-bold">新增項目</h2>
         <button type="button" data-close="modal-item" aria-label="關閉視窗" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
@@ -134,7 +144,7 @@
         <div class="space-y-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800">
           <div>
             <label for="field-name" class="block text-xs font-semibold mb-1">項目名稱 <span class="text-rose-500">*</span></label>
-            <input id="field-name" type="text" required placeholder="例如：iCloud+ 200GB / MacBook 保固"
+            <input id="field-name" type="text" required placeholder="例如：iCloud+ 200GB / Netflix / MacBook 保固"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
           </div>
           <div class="grid grid-cols-2 gap-3">
@@ -153,7 +163,15 @@
           </div>
         </div>
 
-        <!-- 選填區 -->
+        <!-- 手動填寫訂閱網站 -->
+        <div>
+          <label for="field-url" class="block text-xs font-semibold mb-1">訂閱網站 / 管理與退訂網址（選填）</label>
+          <input id="field-url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="例如：netflix.com/account 或 https://..."
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <p class="text-[11px] text-slate-500 mt-1">免打 https://，儲存時自動補全並顯示於卡片，方便一鍵前往退訂。</p>
+        </div>
+
+        <!-- 金額與週期 -->
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
             <label for="field-amount" class="block text-xs font-medium text-slate-500 mb-1">金額（選填）</label>
@@ -182,7 +200,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
             <label for="field-category" class="block text-xs font-medium text-slate-500 mb-1">分類</label>
             <select id="field-category" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500">
@@ -194,19 +212,11 @@
             </select>
           </div>
           <div>
-            <label for="field-notify" class="block text-xs font-medium text-slate-500 mb-1">提前寄信天數（逗號分隔）</label>
+            <label for="field-notify" class="block text-xs font-medium text-slate-500 mb-1">提前寄信天數</label>
             <input id="field-notify" type="text" value="30, 7, 1" placeholder="30, 7, 1"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
           </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="sm:col-span-2">
-            <label for="field-url" class="block text-xs font-medium text-slate-500 mb-1">退訂或管理網址（選填）</label>
-            <input id="field-url" type="url" placeholder="https://..."
-              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
-          </div>
-          <div>
+          <div class="col-span-2 sm:col-span-1">
             <label for="field-status" class="block text-xs font-medium text-slate-500 mb-1">狀態</label>
             <select id="field-status" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500">
               <option value="active">啟用中</option>
@@ -217,13 +227,13 @@
         </div>
 
         <div>
-          <label for="field-notes" class="block text-xs font-medium text-slate-500 mb-1">備註（發票編號、扣款信用卡等）</label>
+          <label for="field-notes" class="block text-xs font-medium text-slate-500 mb-1">備註（帳號、扣款信用卡、發票編號等）</label>
           <textarea id="field-notes" rows="2" placeholder="選填..."
             class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
         </div>
 
         <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
-          <button id="btn-delete-item" type="button" class="hidden px-3 py-2 rounded-xl text-sm font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">
+          <button id="btn-delete-item" type="button" class="hidden px-3 py-2 rounded-xl text-sm font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50">
             刪除項目
           </button>
           <div class="flex items-center gap-2 ml-auto">
@@ -235,9 +245,9 @@
     </div>
   </div>
 
-  <!-- Modal 2: GitHub 連線與匯率設定 -->
+  <!-- Modal 2: GitHub 連線與獨立匯率設定 -->
   <div id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto p-5 sm:p-6">
+    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto p-5 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       <div class="flex items-center justify-between mb-4">
         <h2 id="modal-settings-title" class="text-lg font-bold">GitHub 連線與匯率設定</h2>
         <button type="button" data-close="modal-settings" aria-label="關閉設定視窗" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
@@ -247,12 +257,12 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="cfg-owner" class="block text-xs font-semibold mb-1">GitHub 帳號</label>
-            <input id="cfg-owner" type="text" required placeholder="your-username"
+            <input id="cfg-owner" type="text" required placeholder="lawmengcowcow-prog"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" />
           </div>
           <div>
             <label for="cfg-repo" class="block text-xs font-semibold mb-1">私有庫名稱</label>
-            <input id="cfg-repo" type="text" required value="sub-tracker-data"
+            <input id="cfg-repo" type="text" required placeholder="subcall-data"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" />
           </div>
         </div>
@@ -277,20 +287,23 @@
           <p class="text-[11px] text-slate-500 mt-1">權限只需勾選目標私有庫的 Repository permissions → Contents (Read and write)。</p>
         </div>
 
+        <!-- 獨立匯率設定區（免手打 JSON） -->
         <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
           <div class="flex items-center justify-between">
-            <label for="cfg-base-curr" class="text-xs font-semibold">統計基準幣別</label>
+            <div>
+              <label for="cfg-base-curr" class="text-xs font-semibold">統計基準幣別</label>
+              <p class="text-[11px] text-slate-500">切換時自動依比例換算下方匯率</p>
+            </div>
             <select id="cfg-base-curr" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
               <option value="MOP">MOP</option>
               <option value="HKD">HKD</option>
               <option value="USD">USD</option>
+              <option value="JPY">JPY</option>
+              <option value="CNY">CNY</option>
               <option value="TWD">TWD</option>
             </select>
           </div>
-          <div>
-            <label for="cfg-rates" class="block text-xs font-medium text-slate-500 mb-1">對基準幣別匯率表（JSON，同步存於 data.json）</label>
-            <textarea id="cfg-rates" rows="2" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"></textarea>
-          </div>
+          <div id="rates-grid" class="grid grid-cols-2 gap-2.5"></div>
         </div>
 
         <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
@@ -299,7 +312,7 @@
           </button>
           <div class="flex items-center gap-2">
             <button type="button" data-close="modal-settings" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">取消</button>
-            <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white">儲存並連線</button>
+            <button id="btn-save-settings" type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white disabled:opacity-50">儲存並連線</button>
           </div>
         </div>
       </form>
@@ -308,7 +321,11 @@
 
   <script>
     (() => {
+      const CURRENCIES = ['MOP', 'HKD', 'USD', 'JPY', 'CNY', 'TWD'];
       const DEFAULT_RATES = { MOP: 1, HKD: 1.03, USD: 8.05, JPY: 0.053, CNY: 1.12, TWD: 0.25 };
+      const CACHE_KEY = 'st_data_cache_v1';
+      const CFG_KEY = 'st_gh_config';
+
       const CATEGORY_LABELS = {
         subscription: '訂閱',
         warranty: '保固',
@@ -326,27 +343,72 @@
       const state = {
         config: loadConfig(),
         sha: null,
-        data: { version: 1, base_currency: 'MOP', rates: { ...DEFAULT_RATES }, items: [] },
-        activeTab: 'auto', // 'auto' | 'onetime'
-        syncing: false
+        data: createEmptyData(),
+        activeTab: 'auto',
+        syncing: false,
+        modalBaseCurr: 'MOP'
       };
 
       const $ = (id) => document.getElementById(id);
 
-      // --- 工具函式 ---
+      // --- 基礎工具 ---
+      function createEmptyData() {
+        return { version: 1, base_currency: 'MOP', rates: { ...DEFAULT_RATES }, items: [] };
+      }
+
+      function cloneData(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function repoKey(cfg = state.config) {
+        return `${cfg.owner}/${cfg.repo}/${cfg.branch}/${cfg.path}`;
+      }
+
       function loadConfig() {
         try {
-          return JSON.parse(localStorage.getItem('st_gh_config') || 'null') || {
-            owner: '', repo: 'sub-tracker-data', path: 'data.json', branch: 'main', token: ''
+          return JSON.parse(localStorage.getItem(CFG_KEY) || 'null') || {
+            owner: '', repo: 'subcall-data', path: 'data.json', branch: 'main', token: ''
           };
         } catch {
-          return { owner: '', repo: 'sub-tracker-data', path: 'data.json', branch: 'main', token: '' };
+          return { owner: '', repo: 'subcall-data', path: 'data.json', branch: 'main', token: '' };
         }
       }
 
       function saveConfig(cfg) {
         state.config = cfg;
-        localStorage.setItem('st_gh_config', JSON.stringify(cfg));
+        localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+      }
+
+      function readCache() {
+        try {
+          const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+          if (cached && cached.repoKey === repoKey() && cached.data) return cached;
+          return null;
+        } catch {
+          return null;
+        }
+      }
+
+      function writeCache(data) {
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({
+            repoKey: repoKey(),
+            savedAt: Date.now(),
+            data
+          }));
+        } catch {
+          // 忽略瀏覽器無痕模式配額錯誤
+        }
+      }
+
+      function clearCache() {
+        localStorage.removeItem(CACHE_KEY);
+      }
+
+      function todayLocalISO() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
       }
 
       function utf8ToBase64(str) {
@@ -367,12 +429,26 @@
         return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
       }
 
-      function isSafeHttpUrl(url) {
+      function normalizeWebsiteUrl(raw) {
+        const trimmed = String(raw || '').trim();
+        if (!trimmed) return { ok: true, url: '' };
+        const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed);
+        const candidate = hasScheme ? trimmed : `https://${trimmed}`;
         try {
-          const parsed = new URL(url);
-          return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+          const parsed = new URL(candidate);
+          if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return { ok: false, url: '' };
+          if (!parsed.hostname.includes('.')) return { ok: false, url: '' };
+          return { ok: true, url: parsed.href };
         } catch {
-          return false;
+          return { ok: false, url: '' };
+        }
+      }
+
+      function extractDisplayHost(url) {
+        try {
+          return new URL(url).hostname.replace(/^www\./, '');
+        } catch {
+          return '開啟網站';
         }
       }
 
@@ -385,18 +461,28 @@
         return Math.round((due - today) / 86400000);
       }
 
+      function getRateInfo(currency) {
+        const baseCurr = state.data.base_currency || 'MOP';
+        if (currency === baseCurr) return { rate: 1, valid: true };
+        const raw = Number((state.data.rates || {})[currency]);
+        if (Number.isFinite(raw) && raw > 0) return { rate: raw, valid: true };
+        return { rate: 0, valid: false };
+      }
+
       function toBaseCurrency(amount, currency) {
         const num = Number(amount) || 0;
-        const rate = Number((state.data.rates || DEFAULT_RATES)[currency]) || 1;
-        return num * rate;
+        if (num <= 0) return { value: 0, valid: true };
+        const info = getRateInfo(currency);
+        return { value: num * info.rate, valid: info.valid };
       }
 
       function monthlyEquivalent(item) {
-        const base = toBaseCurrency(item.amount, item.currency);
-        if (item.billing_cycle === 'yearly') return base / 12;
-        if (item.billing_cycle === 'quarterly') return base / 3;
-        if (item.billing_cycle === 'monthly') return base;
-        return 0;
+        const conv = toBaseCurrency(item.amount, item.currency);
+        if (!conv.valid) return conv;
+        if (item.billing_cycle === 'yearly') return { value: conv.value / 12, valid: true };
+        if (item.billing_cycle === 'quarterly') return { value: conv.value / 3, valid: true };
+        if (item.billing_cycle === 'monthly') return { value: conv.value, valid: true };
+        return { value: 0, valid: true };
       }
 
       function toast(message, type = 'info') {
@@ -409,7 +495,7 @@
         el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${colors[type] || colors.info}`;
         el.textContent = message;
         $('toast-container').appendChild(el);
-        setTimeout(() => el.remove(), 3800);
+        setTimeout(() => el.remove(), 4000);
       }
 
       function setSyncStatus(text, spinning = false) {
@@ -417,7 +503,7 @@
         $('icon-sync').classList.toggle('animate-spin', spinning);
       }
 
-      // --- GitHub API 讀寫 ---
+      // --- GitHub API 讀寫（含原子寫入防假同步） ---
       function apiUrl(withBust = false) {
         const { owner, repo, path, branch } = state.config;
         const encodedPath = path.split('/').map(encodeURIComponent).join('/');
@@ -435,7 +521,8 @@
         }
         $('setup-banner').classList.add('hidden');
         state.syncing = true;
-        setSyncStatus('同步中...', true);
+        const cached = readCache();
+        setSyncStatus(cached ? '已顯示快取，背景同步中...' : '同步中...', true);
 
         try {
           const res = await fetch(apiUrl(true), {
@@ -449,14 +536,15 @@
 
           if (res.status === 404) {
             state.sha = null;
-            state.data = { version: 1, base_currency: 'MOP', rates: { ...DEFAULT_RATES }, items: [] };
+            state.data = createEmptyData();
+            clearCache();
             setSyncStatus('私有庫尚無 data.json（首次儲存將自動建立）');
             toast('連線成功！新增第一筆資料後將自動建立 data.json', 'info');
             render();
             return;
           }
           if (res.status === 401 || res.status === 403) {
-            throw new Error('Token 無效或權限不足（請檢查 Contents 讀寫權限）');
+            throw new Error('Token 無效、已過期或權限不足（請檢查 Contents 讀寫權限）');
           }
           if (!res.ok) throw new Error(`讀取失敗 (HTTP ${res.status})`);
 
@@ -467,13 +555,19 @@
             version: parsed.version || 1,
             base_currency: parsed.base_currency || 'MOP',
             rates: { ...DEFAULT_RATES, ...(parsed.rates || {}) },
-            items: Array.isArray(parsed.items) ? parsed.items : []
+            items: Array.isArray(parsed.items) ? parsed.items : [],
+            meta: parsed.meta || null
           };
+          writeCache(state.data);
           const nowStr = new Date().toLocaleTimeString('zh-Hant', { hour: '2-digit', minute: '2-digit' });
           setSyncStatus(`已同步 (${nowStr})`);
           render();
         } catch (err) {
-          setSyncStatus('同步失敗');
+          if (cached) {
+            setSyncStatus('離線或同步失敗（顯示上次快取）');
+          } else {
+            setSyncStatus('同步失敗');
+          }
           toast(err.message || '讀取 GitHub 資料失敗', 'error');
         } finally {
           state.syncing = false;
@@ -481,7 +575,7 @@
         }
       }
 
-      async function saveToGitHub(commitMsg) {
+      async function saveToGitHub(nextData, commitMsg) {
         const { owner, repo, branch, token } = state.config;
         if (!owner || !repo || !token) {
           toast('請先完成 GitHub 連線設定', 'error');
@@ -495,7 +589,7 @@
         try {
           const body = {
             message: commitMsg,
-            content: utf8ToBase64(JSON.stringify(state.data, null, 2) + '\n'),
+            content: utf8ToBase64(JSON.stringify(nextData, null, 2) + '\n'),
             branch
           };
           if (state.sha) body.sha = state.sha;
@@ -512,7 +606,7 @@
           });
 
           if (res.status === 409) {
-            toast('偵測到遠端資料已更新（衝突），正在為您重新同步，請再試一次。', 'error');
+            toast('偵測到遠端資料已被更新（衝突），正在為您重新同步，請再試一次。', 'error');
             await fetchFromGitHub();
             return false;
           }
@@ -522,14 +616,17 @@
           }
 
           const result = await res.json();
+          // 僅在遠端確認寫入成功後才更新正式記憶體狀態與本機快取
           state.sha = result.content.sha;
+          state.data = nextData;
+          writeCache(state.data);
           const nowStr = new Date().toLocaleTimeString('zh-Hant', { hour: '2-digit', minute: '2-digit' });
           setSyncStatus(`已儲存 (${nowStr})`);
           toast('已同步至私有庫', 'success');
           return true;
         } catch (err) {
-          setSyncStatus('寫入失敗');
-          toast(err.message || '寫入失敗', 'error');
+          setSyncStatus('寫入失敗（本機畫面已維持原狀）');
+          toast(err.message || '寫入失敗，未變更任何資料', 'error');
           return false;
         } finally {
           state.syncing = false;
@@ -538,30 +635,71 @@
       }
 
       // --- 畫面渲染 ---
+      function renderHealthAlerts(missingCurrencies) {
+        const warnings = [];
+        if (missingCurrencies.size > 0) {
+          warnings.push(`以下幣別缺少有效匯率（未計入總額）：${Array.from(missingCurrencies).join(', ')}，請至「設定」補填。`);
+        }
+
+        const metaBar = $('cron-meta-bar');
+        const lastChecked = state.data.meta && state.data.meta.last_checked_at;
+        if (lastChecked) {
+          const ts = Date.parse(lastChecked);
+          if (!Number.isNaN(ts)) {
+            const hoursAgo = (Date.now() - ts) / 3600000;
+            const formatted = new Date(ts).toLocaleString('zh-Hant', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            metaBar.classList.remove('hidden');
+            $('cron-meta-text').textContent = `背景寄信排程最後檢查：${formatted}`;
+            if (hoursAgo > 36) {
+              warnings.push(`背景寄信排程已超過 ${Math.floor(hoursAgo)} 小時未回報（最後檢查：${formatted}），請檢查 GitHub Actions 狀態。`);
+            }
+          }
+        } else {
+          metaBar.classList.add('hidden');
+        }
+
+        const banner = $('health-banner');
+        if (warnings.length > 0) {
+          banner.innerHTML = `<div class="space-y-1">${warnings.map((w) => `<p>⚠ ${escapeHtml(w)}</p>`).join('')}</div>`;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
       function render() {
         const baseCurr = state.data.base_currency || 'MOP';
         document.querySelectorAll('.base-curr-label').forEach((el) => (el.textContent = baseCurr));
 
-        const items = state.data.items;
+        const items = state.data.items || [];
         let monthlySum = 0;
         let next30Sum = 0;
         let urgentCount = 0;
         let autoActiveCount = 0;
         let onetimeActiveCount = 0;
+        const missingCurrencies = new Set();
 
         items.forEach((item) => {
           const days = calcDaysLeft(item.next_due_date);
           if (item.status === 'active') {
             if (item.auto_renew) {
               autoActiveCount++;
-              monthlySum += monthlyEquivalent(item);
+              const mConv = monthlyEquivalent(item);
+              if (mConv.valid) monthlySum += mConv.value;
+              else missingCurrencies.add(item.currency);
             } else {
               onetimeActiveCount++;
             }
-            if (days >= 0 && days <= 30) next30Sum += toBaseCurrency(item.amount, item.currency);
+            if (days >= 0 && days <= 30) {
+              const dConv = toBaseCurrency(item.amount, item.currency);
+              if (dConv.valid) next30Sum += dConv.value;
+              else missingCurrencies.add(item.currency);
+            }
             if (days <= 7) urgentCount++;
           }
         });
+
+        renderHealthAlerts(missingCurrencies);
 
         $('stat-monthly').textContent = Math.round(monthlySum).toLocaleString();
         $('stat-next30').textContent = Math.round(next30Sum).toLocaleString();
@@ -569,7 +707,6 @@
         $('count-auto').textContent = autoActiveCount;
         $('count-onetime').textContent = onetimeActiveCount;
 
-        // 分頁與搜尋篩選
         const keyword = $('search-input').value.trim().toLowerCase();
         const showInactive = $('toggle-inactive').checked;
         const wantAuto = state.activeTab === 'auto';
@@ -577,7 +714,14 @@
         const filtered = items
           .filter((item) => Boolean(item.auto_renew) === wantAuto)
           .filter((item) => showInactive || item.status === 'active')
-          .filter((item) => !keyword || item.name.toLowerCase().includes(keyword) || (item.notes || '').toLowerCase().includes(keyword))
+          .filter((item) => {
+            if (!keyword) return true;
+            return (
+              (item.name || '').toLowerCase().includes(keyword) ||
+              (item.notes || '').toLowerCase().includes(keyword) ||
+              (item.cancel_url || '').toLowerCase().includes(keyword)
+            );
+          })
           .sort((a, b) => {
             if (a.status === 'active' && b.status !== 'active') return -1;
             if (a.status !== 'active' && b.status === 'active') return 1;
@@ -615,21 +759,30 @@
           }
 
           const hasAmount = Number(item.amount) > 0;
+          const conv = toBaseCurrency(item.amount, item.currency);
           const amountHtml = hasAmount
             ? `<div class="text-right">
                  <p class="text-base font-bold">${Number(item.amount).toLocaleString()} <span class="text-xs font-medium text-slate-500">${escapeHtml(item.currency)}</span></p>
-                 ${item.currency !== baseCurr ? `<p class="text-[11px] text-slate-400">≈ ${Math.round(toBaseCurrency(item.amount, item.currency)).toLocaleString()} ${escapeHtml(baseCurr)}</p>` : ''}
+                 ${item.currency !== baseCurr
+                   ? (conv.valid
+                       ? `<p class="text-[11px] text-slate-400">≈ ${Math.round(conv.value).toLocaleString()} ${escapeHtml(baseCurr)}</p>`
+                       : `<p class="text-[11px] text-rose-500">缺少匯率</p>`)
+                   : ''}
                </div>`
             : `<p class="text-xs text-slate-400">無金額</p>`;
 
-          const urlHtml = item.cancel_url && isSafeHttpUrl(item.cancel_url)
-            ? `<a href="${escapeHtml(item.cancel_url)}" target="_blank" rel="noopener noreferrer" class="text-xs text-sky-600 dark:text-sky-400 hover:underline">管理/退訂 ↗</a>`
+          const checkedUrl = normalizeWebsiteUrl(item.cancel_url);
+          const siteHtml = checkedUrl.ok && checkedUrl.url
+            ? `<a href="${escapeHtml(checkedUrl.url)}" target="_blank" rel="noopener noreferrer"
+                 class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 hover:underline max-w-[200px] truncate">
+                 <span>${escapeHtml(extractDisplayHost(checkedUrl.url))}</span><span aria-hidden="true">↗</span>
+               </a>`
             : '';
 
           return `
             <article class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 transition hover:border-sky-300 dark:hover:border-sky-800 ${isActive ? '' : 'opacity-60'}">
               <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0 space-y-1">
+                <div class="min-w-0 space-y-1.5">
                   <div class="flex items-center flex-wrap gap-2">
                     <h3 class="font-bold text-base truncate">${escapeHtml(item.name)}</h3>
                     <span class="text-[11px] px-2 py-0.5 rounded-full font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
@@ -642,18 +795,50 @@
                     · ${escapeHtml(CYCLE_LABELS[item.billing_cycle] || '單次')}
                     ${Array.isArray(item.notify_days) && item.notify_days.length ? ` · 提前 ${escapeHtml(item.notify_days.join('/'))} 天通知` : ''}
                   </p>
-                  ${item.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 pt-0.5 break-all">${escapeHtml(item.notes)}</p>` : ''}
+                  ${siteHtml ? `<div class="pt-0.5">${siteHtml}</div>` : ''}
+                  ${item.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 break-all">${escapeHtml(item.notes)}</p>` : ''}
                 </div>
-                <div class="shrink-0 flex flex-col items-end gap-2">
+                <div class="shrink-0 flex flex-col items-end justify-between gap-3">
                   ${amountHtml}
-                  <div class="flex items-center gap-3">
-                    ${urlHtml}
-                    <button type="button" data-edit="${escapeHtml(item.id)}" class="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400">編輯</button>
-                  </div>
+                  <button type="button" data-edit="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-sky-100 dark:hover:bg-sky-900/50 hover:text-sky-700 dark:hover:text-sky-300">編輯</button>
                 </div>
               </div>
             </article>`;
         }).join('');
+      }
+
+      // --- 獨立匯率欄位控制 ---
+      function renderRateInputs(baseCurr, ratesObj) {
+        const grid = $('rates-grid');
+        grid.innerHTML = CURRENCIES.map((code) => {
+          const isBase = code === baseCurr;
+          const val = isBase ? 1 : (ratesObj[code] ?? DEFAULT_RATES[code] ?? '');
+          return `
+            <div class="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 ${isBase ? 'bg-slate-100 dark:bg-slate-800/70 opacity-75' : 'bg-white dark:bg-slate-900'}">
+              <span class="text-xs font-mono font-semibold shrink-0">1 ${code} =</span>
+              <input data-rate-curr="${code}" type="number" step="0.0001" min="0.0001" required
+                value="${val}" ${isBase ? 'disabled' : ''}
+                class="w-full min-w-0 text-right text-xs font-mono bg-transparent focus:outline-none" />
+              <span class="text-[11px] text-slate-500 shrink-0 rate-base-suffix">${baseCurr}</span>
+            </div>`;
+        }).join('');
+      }
+
+      function readRateInputs(baseCurr) {
+        const rates = {};
+        for (const code of CURRENCIES) {
+          if (code === baseCurr) {
+            rates[code] = 1;
+            continue;
+          }
+          const input = document.querySelector(`[data-rate-curr="${code}"]`);
+          const val = parseFloat(input ? input.value : '');
+          if (!Number.isFinite(val) || val <= 0) {
+            return { ok: false, invalidCode: code };
+          }
+          rates[code] = val;
+        }
+        return { ok: true, rates };
       }
 
       // --- Modal 控制 ---
@@ -662,7 +847,7 @@
         $('field-id').value = item ? item.id : '';
         $('field-name').value = item ? item.name : '';
         $('field-renew').value = item ? String(Boolean(item.auto_renew)) : (state.activeTab === 'auto' ? 'true' : 'false');
-        $('field-due').value = item ? item.next_due_date : new Date().toISOString().slice(0, 10);
+        $('field-due').value = item ? item.next_due_date : todayLocalISO();
         $('field-amount').value = item && item.amount ? item.amount : '';
         $('field-currency').value = item ? item.currency : (state.data.base_currency || 'MOP');
         $('field-cycle').value = item ? item.billing_cycle : (state.activeTab === 'auto' ? 'monthly' : 'one_time');
@@ -678,12 +863,14 @@
 
       function openSettingsModal() {
         $('cfg-owner').value = state.config.owner || '';
-        $('cfg-repo').value = state.config.repo || 'sub-tracker-data';
+        $('cfg-repo').value = state.config.repo || 'subcall-data';
         $('cfg-path').value = state.config.path || 'data.json';
         $('cfg-branch').value = state.config.branch || 'main';
         $('cfg-token').value = state.config.token || '';
-        $('cfg-base-curr').value = state.data.base_currency || 'MOP';
-        $('cfg-rates').value = JSON.stringify(state.data.rates || DEFAULT_RATES);
+        const baseCurr = state.data.base_currency || 'MOP';
+        state.modalBaseCurr = baseCurr;
+        $('cfg-base-curr').value = baseCurr;
+        renderRateInputs(baseCurr, state.data.rates || DEFAULT_RATES);
         $('modal-settings').classList.remove('hidden');
       }
 
@@ -727,15 +914,37 @@
         else if ($('field-cycle').value === 'one_time') $('field-cycle').value = 'monthly';
       });
 
+      $('cfg-base-curr').addEventListener('change', (e) => {
+        const newBase = e.target.value;
+        const parsed = readRateInputs(state.modalBaseCurr);
+        const curRates = parsed.ok ? parsed.rates : { ...DEFAULT_RATES };
+        const pivot = curRates[newBase];
+        const nextRates = {};
+        CURRENCIES.forEach((code) => {
+          if (code === newBase) nextRates[code] = 1;
+          else if (pivot > 0 && curRates[code] > 0) nextRates[code] = Number((curRates[code] / pivot).toFixed(4));
+          else nextRates[code] = DEFAULT_RATES[code] || 1;
+        });
+        state.modalBaseCurr = newBase;
+        renderRateInputs(newBase, nextRates);
+      });
+
       $('item-list').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-edit]');
         if (!btn) return;
-        const target = state.data.items.find((x) => x.id === btn.dataset.edit);
+        const target = (state.data.items || []).find((x) => x.id === btn.dataset.edit);
         if (target) openItemModal(target);
       });
 
       $('form-item').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const urlCheck = normalizeWebsiteUrl($('field-url').value);
+        if (!urlCheck.ok) {
+          toast('訂閱網站格式不正確，請輸入有效網址（例如 netflix.com）', 'error');
+          $('field-url').focus();
+          return;
+        }
+
         const id = $('field-id').value || `item_${Date.now()}`;
         const notifyDays = $('field-notify').value
           .split(',')
@@ -753,17 +962,19 @@
           billing_cycle: $('field-cycle').value,
           category: $('field-category').value,
           notify_days: notifyDays.length ? notifyDays : [7, 1],
-          cancel_url: $('field-url').value.trim(),
+          cancel_url: urlCheck.url,
           status: $('field-status').value,
           notes: $('field-notes').value.trim()
         };
 
-        const idx = state.data.items.findIndex((x) => x.id === id);
-        if (idx >= 0) state.data.items[idx] = newItem;
-        else state.data.items.push(newItem);
+        // 操作深拷貝副本，確認遠端寫入成功才更新畫面
+        const nextData = cloneData(state.data);
+        const idx = nextData.items.findIndex((x) => x.id === id);
+        if (idx >= 0) nextData.items[idx] = newItem;
+        else nextData.items.push(newItem);
 
         $('btn-save-item').disabled = true;
-        const ok = await saveToGitHub(`${idx >= 0 ? 'Update' : 'Add'} item: ${newItem.name}`);
+        const ok = await saveToGitHub(nextData, `${idx >= 0 ? 'Update' : 'Add'} item: ${newItem.name}`);
         $('btn-save-item').disabled = false;
         if (ok) {
           closeModal('modal-item');
@@ -774,9 +985,14 @@
       $('btn-delete-item').addEventListener('click', async () => {
         const id = $('field-id').value;
         if (!id || !confirm('確定要永久刪除此項目嗎？')) return;
-        const target = state.data.items.find((x) => x.id === id);
-        state.data.items = state.data.items.filter((x) => x.id !== id);
-        const ok = await saveToGitHub(`Delete item: ${target ? target.name : id}`);
+
+        const nextData = cloneData(state.data);
+        const target = nextData.items.find((x) => x.id === id);
+        nextData.items = nextData.items.filter((x) => x.id !== id);
+
+        $('btn-delete-item').disabled = true;
+        const ok = await saveToGitHub(nextData, `Delete item: ${target ? target.name : id}`);
+        $('btn-delete-item').disabled = false;
         if (ok) {
           closeModal('modal-item');
           render();
@@ -785,51 +1001,87 @@
 
       $('form-settings').addEventListener('submit', async (e) => {
         e.preventDefault();
-        let parsedRates = state.data.rates;
-        try {
-          parsedRates = JSON.parse($('cfg-rates').value);
-        } catch {
-          toast('匯率表 JSON 格式錯誤，請檢查雙引號與逗號', 'error');
+        const newBase = $('cfg-base-curr').value;
+        const rateCheck = readRateInputs(newBase);
+        if (!rateCheck.ok) {
+          toast(`${rateCheck.invalidCode} 匯率必須為大於 0 的數字`, 'error');
           return;
         }
 
-        const prevToken = state.config.token;
-        saveConfig({
+        const nextCfg = {
           owner: $('cfg-owner').value.trim(),
           repo: $('cfg-repo').value.trim(),
           path: $('cfg-path').value.trim(),
           branch: $('cfg-branch').value.trim() || 'main',
           token: $('cfg-token').value.trim()
-        });
+        };
 
-        const currChanged = state.data.base_currency !== $('cfg-base-curr').value || JSON.stringify(state.data.rates) !== JSON.stringify(parsedRates);
-        closeModal('modal-settings');
+        const connChanged =
+          nextCfg.owner !== state.config.owner ||
+          nextCfg.repo !== state.config.repo ||
+          nextCfg.path !== state.config.path ||
+          nextCfg.branch !== state.config.branch ||
+          nextCfg.token !== state.config.token;
 
-        if (!prevToken || !state.sha) {
+        const ratesChanged =
+          state.data.base_currency !== newBase ||
+          JSON.stringify(state.data.rates) !== JSON.stringify(rateCheck.rates);
+
+        saveConfig(nextCfg);
+
+        // 若目標倉庫或憑證改變，強制清快取並重新拉取，嚴禁拿舊 sha 覆蓋新倉庫
+        if (connChanged || !state.sha) {
+          state.sha = null;
+          clearCache();
+          closeModal('modal-settings');
+          if (connChanged && ratesChanged) {
+            toast('已切換目標倉庫，將先載入遠端資料；如需調整匯率請同步後再修改。', 'info');
+          }
           await fetchFromGitHub();
-        } else if (currChanged) {
-          state.data.base_currency = $('cfg-base-curr').value;
-          state.data.rates = parsedRates;
-          await saveToGitHub('Update base currency and exchange rates');
-          render();
-        } else {
-          await fetchFromGitHub();
+          return;
         }
+
+        if (ratesChanged) {
+          const nextData = cloneData(state.data);
+          nextData.base_currency = newBase;
+          nextData.rates = rateCheck.rates;
+          $('btn-save-settings').disabled = true;
+          const ok = await saveToGitHub(nextData, 'Update base currency and exchange rates');
+          $('btn-save-settings').disabled = false;
+          if (ok) {
+            closeModal('modal-settings');
+            render();
+          }
+          return;
+        }
+
+        closeModal('modal-settings');
+        await fetchFromGitHub();
       });
 
       $('btn-clear-cfg').addEventListener('click', () => {
-        if (!confirm('確定清除本機儲存的 GitHub Token 與連線設定？')) return;
-        localStorage.removeItem('st_gh_config');
+        if (!confirm('確定清除本機儲存的 GitHub Token、連線設定與離線快取？')) return;
+        localStorage.removeItem(CFG_KEY);
+        clearCache();
         state.config = loadConfig();
         state.sha = null;
-        state.data.items = [];
+        state.data = createEmptyData();
         closeModal('modal-settings');
         fetchFromGitHub();
-        toast('已清除本機憑證', 'info');
+        toast('已清除本機憑證與快取', 'info');
       });
 
-      // 啟動
-      fetchFromGitHub();
+      // --- 啟動：先渲染快取，再背景同步 ---
+      function bootstrap() {
+        const cached = readCache();
+        if (cached && cached.data) {
+          state.data = cached.data;
+          render();
+        }
+        fetchFromGitHub();
+      }
+
+      bootstrap();
     })();
   </script>
 </body>
