@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>訂閱與到期追蹤</title>
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+    if (localStorage.getItem('st_theme') === 'dark' || (!localStorage.getItem('st_theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen pb-24 transition-colors">
+
+  <!-- Toast 通知容器 -->
+  <div id="toast-container" aria-live="polite" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center font-bold text-sm shrink-0">ST</div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">訂閱與到期追蹤</h1>
+          <p id="sync-status" class="text-xs text-slate-500 dark:text-slate-400 truncate">尚未連線至私有庫</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-sync" type="button" aria-label="重新同步資料" title="重新同步"
+          class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+          <svg id="icon-sync" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+        <button id="btn-theme" type="button" aria-label="切換深淺色模式" title="切換主題"
+          class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+          <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+        <button id="btn-settings" type="button" aria-label="GitHub 連線與匯率設定" title="設定"
+          class="px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+          設定
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- 未設定引導橫幅 -->
+    <section id="setup-banner" class="hidden rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="text-sm text-amber-900 dark:text-amber-200">
+        <p class="font-semibold">尚未設定 GitHub 私有庫連線</p>
+        <p class="text-xs mt-0.5 opacity-90">請點擊「設定」填入使用者名稱、私有庫名稱與 Fine-grained PAT 以同步資料。</p>
+      </div>
+      <button id="btn-banner-settings" type="button" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium shrink-0">
+        立即設定
+      </button>
+    </section>
+
+    <!-- 摘要儀表板 -->
+    <section aria-label="支出與到期摘要" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <article class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">月均固定支出（啟用中自動續訂）</p>
+        <p class="mt-1.5 text-2xl font-bold tracking-tight"><span id="stat-monthly">0</span> <span class="text-sm font-normal text-slate-500 base-curr-label">MOP</span></p>
+      </article>
+      <article class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">未來 30 天預計扣款</p>
+        <p class="mt-1.5 text-2xl font-bold tracking-tight text-sky-600 dark:text-sky-400"><span id="stat-next30">0</span> <span class="text-sm font-normal text-slate-500 base-curr-label">MOP</span></p>
+      </article>
+      <article class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">7 天內即將到期（全部）</p>
+        <p class="mt-1.5 text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400"><span id="stat-urgent">0</span> <span class="text-sm font-normal text-slate-500">項</span></p>
+      </article>
+    </section>
+
+    <!-- 分頁與篩選列 -->
+    <section aria-label="清單分類與篩選" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <nav role="tablist" aria-label="項目類型分頁" class="grid grid-cols-2 p-1 rounded-xl bg-slate-200/80 dark:bg-slate-800/80 w-full sm:w-auto">
+        <button id="tab-auto" role="tab" aria-selected="true" type="button"
+          class="px-4 py-2 rounded-lg text-sm font-semibold transition bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm">
+          自動續訂 <span id="count-auto" class="ml-1 text-xs px-1.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300">0</span>
+        </button>
+        <button id="tab-onetime" role="tab" aria-selected="false" type="button"
+          class="px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+          單次到期 <span id="count-onetime" class="ml-1 text-xs px-1.5 py-0.5 rounded-full bg-slate-300/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300">0</span>
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <input id="search-input" type="search" placeholder="搜尋名稱或備註..." aria-label="搜尋項目"
+          class="w-full sm:w-48 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 shrink-0 cursor-pointer select-none">
+          <input id="toggle-inactive" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+          顯示已停用
+        </label>
+      </div>
+    </section>
+
+    <!-- 項目清單 -->
+    <section id="item-list" aria-label="項目列表" class="space-y-3"></section>
+  </main>
+
+  <!-- 浮動快速新增按鈕 -->
+  <button id="btn-add" type="button" aria-label="新增訂閱或到期項目"
+    class="fixed right-5 bottom-6 z-30 w-14 h-14 rounded-full bg-sky-600 hover:bg-sky-700 active:scale-95 text-white shadow-lg shadow-sky-600/30 flex items-center justify-center transition focus:outline-none focus:ring-4 focus:ring-sky-500/40">
+    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+    </svg>
+  </button>
+
+  <!-- Modal 1: 新增 / 編輯項目 -->
+  <div id="modal-item" role="dialog" aria-modal="true" aria-labelledby="modal-item-title" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="modal-item-title" class="text-lg font-bold">新增項目</h2>
+        <button type="button" data-close="modal-item" aria-label="關閉視窗" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+      </div>
+
+      <form id="form-item" class="space-y-4">
+        <input type="hidden" id="field-id" />
+
+        <!-- 必填區（3 欄位） -->
+        <div class="space-y-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800">
+          <div>
+            <label for="field-name" class="block text-xs font-semibold mb-1">項目名稱 <span class="text-rose-500">*</span></label>
+            <input id="field-name" type="text" required placeholder="例如：iCloud+ 200GB / MacBook 保固"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="field-renew" class="block text-xs font-semibold mb-1">到期類型 <span class="text-rose-500">*</span></label>
+              <select id="field-renew" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="true">自動續訂</option>
+                <option value="false">單次到期</option>
+              </select>
+            </div>
+            <div>
+              <label for="field-due" class="block text-xs font-semibold mb-1">下次到期日 <span class="text-rose-500">*</span></label>
+              <input id="field-due" type="date" required
+                class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 選填區 -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="field-amount" class="block text-xs font-medium text-slate-500 mb-1">金額（選填）</label>
+            <input id="field-amount" type="number" step="0.01" min="0" placeholder="0"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label for="field-currency" class="block text-xs font-medium text-slate-500 mb-1">幣別</label>
+            <select id="field-currency" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="MOP">MOP</option>
+              <option value="HKD">HKD</option>
+              <option value="USD">USD</option>
+              <option value="JPY">JPY</option>
+              <option value="CNY">CNY</option>
+              <option value="TWD">TWD</option>
+            </select>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label for="field-cycle" class="block text-xs font-medium text-slate-500 mb-1">扣款週期</label>
+            <select id="field-cycle" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="monthly">每月</option>
+              <option value="yearly">每年</option>
+              <option value="quarterly">每季 (3 個月)</option>
+              <option value="one_time">單次</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="field-category" class="block text-xs font-medium text-slate-500 mb-1">分類</label>
+            <select id="field-category" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="subscription">軟體/服務訂閱</option>
+              <option value="warranty">硬體保固</option>
+              <option value="domain">域名/主機</option>
+              <option value="document">證件/執照</option>
+              <option value="other">其他</option>
+            </select>
+          </div>
+          <div>
+            <label for="field-notify" class="block text-xs font-medium text-slate-500 mb-1">提前寄信天數（逗號分隔）</label>
+            <input id="field-notify" type="text" value="30, 7, 1" placeholder="30, 7, 1"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label for="field-url" class="block text-xs font-medium text-slate-500 mb-1">退訂或管理網址（選填）</label>
+            <input id="field-url" type="url" placeholder="https://..."
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label for="field-status" class="block text-xs font-medium text-slate-500 mb-1">狀態</label>
+            <select id="field-status" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="active">啟用中</option>
+              <option value="cancelled">已退訂</option>
+              <option value="expired">已過期歸檔</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="field-notes" class="block text-xs font-medium text-slate-500 mb-1">備註（發票編號、扣款信用卡等）</label>
+          <textarea id="field-notes" rows="2" placeholder="選填..."
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button id="btn-delete-item" type="button" class="hidden px-3 py-2 rounded-xl text-sm font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">
+            刪除項目
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" data-close="modal-item" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">取消</button>
+            <button id="btn-save-item" type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white disabled:opacity-50">儲存並同步</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: GitHub 連線與匯率設定 -->
+  <div id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="modal-settings-title" class="text-lg font-bold">GitHub 連線與匯率設定</h2>
+        <button type="button" data-close="modal-settings" aria-label="關閉設定視窗" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+      </div>
+
+      <form id="form-settings" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="cfg-owner" class="block text-xs font-semibold mb-1">GitHub 帳號</label>
+            <input id="cfg-owner" type="text" required placeholder="your-username"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" />
+          </div>
+          <div>
+            <label for="cfg-repo" class="block text-xs font-semibold mb-1">私有庫名稱</label>
+            <input id="cfg-repo" type="text" required value="sub-tracker-data"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="cfg-path" class="block text-xs font-medium text-slate-500 mb-1">檔案路徑</label>
+            <input id="cfg-path" type="text" required value="data.json"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" />
+          </div>
+          <div>
+            <label for="cfg-branch" class="block text-xs font-medium text-slate-500 mb-1">分支</label>
+            <input id="cfg-branch" type="text" required value="main"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" />
+          </div>
+        </div>
+
+        <div>
+          <label for="cfg-token" class="block text-xs font-semibold mb-1">Fine-grained PAT（僅存於本機瀏覽器）</label>
+          <input id="cfg-token" type="password" required placeholder="github_pat_..."
+            class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" />
+          <p class="text-[11px] text-slate-500 mt-1">權限只需勾選目標私有庫的 Repository permissions → Contents (Read and write)。</p>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <label for="cfg-base-curr" class="text-xs font-semibold">統計基準幣別</label>
+            <select id="cfg-base-curr" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+              <option value="MOP">MOP</option>
+              <option value="HKD">HKD</option>
+              <option value="USD">USD</option>
+              <option value="TWD">TWD</option>
+            </select>
+          </div>
+          <div>
+            <label for="cfg-rates" class="block text-xs font-medium text-slate-500 mb-1">對基準幣別匯率表（JSON，同步存於 data.json）</label>
+            <textarea id="cfg-rates" rows="2" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"></textarea>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button id="btn-clear-cfg" type="button" class="px-3 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">
+            清除本機憑證
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" data-close="modal-settings" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">取消</button>
+            <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white">儲存並連線</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const DEFAULT_RATES = { MOP: 1, HKD: 1.03, USD: 8.05, JPY: 0.053, CNY: 1.12, TWD: 0.25 };
+      const CATEGORY_LABELS = {
+        subscription: '訂閱',
+        warranty: '保固',
+        domain: '域名/主機',
+        document: '證件',
+        other: '其他'
+      };
+      const CYCLE_LABELS = {
+        monthly: '每月',
+        yearly: '每年',
+        quarterly: '每季',
+        one_time: '單次'
+      };
+
+      const state = {
+        config: loadConfig(),
+        sha: null,
+        data: { version: 1, base_currency: 'MOP', rates: { ...DEFAULT_RATES }, items: [] },
+        activeTab: 'auto', // 'auto' | 'onetime'
+        syncing: false
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      // --- 工具函式 ---
+      function loadConfig() {
+        try {
+          return JSON.parse(localStorage.getItem('st_gh_config') || 'null') || {
+            owner: '', repo: 'sub-tracker-data', path: 'data.json', branch: 'main', token: ''
+          };
+        } catch {
+          return { owner: '', repo: 'sub-tracker-data', path: 'data.json', branch: 'main', token: '' };
+        }
+      }
+
+      function saveConfig(cfg) {
+        state.config = cfg;
+        localStorage.setItem('st_gh_config', JSON.stringify(cfg));
+      }
+
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        return btoa(binary);
+      }
+
+      function base64ToUtf8(b64) {
+        const binary = atob(b64.replace(/\s/g, ''));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+      }
+
+      function escapeHtml(str = '') {
+        return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      function isSafeHttpUrl(url) {
+        try {
+          const parsed = new URL(url);
+          return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+        } catch {
+          return false;
+        }
+      }
+
+      function calcDaysLeft(dateStr) {
+        if (!dateStr) return 9999;
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const due = new Date(y, m - 1, d);
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return Math.round((due - today) / 86400000);
+      }
+
+      function toBaseCurrency(amount, currency) {
+        const num = Number(amount) || 0;
+        const rate = Number((state.data.rates || DEFAULT_RATES)[currency]) || 1;
+        return num * rate;
+      }
+
+      function monthlyEquivalent(item) {
+        const base = toBaseCurrency(item.amount, item.currency);
+        if (item.billing_cycle === 'yearly') return base / 12;
+        if (item.billing_cycle === 'quarterly') return base / 3;
+        if (item.billing_cycle === 'monthly') return base;
+        return 0;
+      }
+
+      function toast(message, type = 'info') {
+        const colors = {
+          info: 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900',
+          success: 'bg-emerald-600 text-white',
+          error: 'bg-rose-600 text-white'
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${colors[type] || colors.info}`;
+        el.textContent = message;
+        $('toast-container').appendChild(el);
+        setTimeout(() => el.remove(), 3800);
+      }
+
+      function setSyncStatus(text, spinning = false) {
+        $('sync-status').textContent = text;
+        $('icon-sync').classList.toggle('animate-spin', spinning);
+      }
+
+      // --- GitHub API 讀寫 ---
+      function apiUrl(withBust = false) {
+        const { owner, repo, path, branch } = state.config;
+        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+        const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
+        return withBust ? `${base}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}` : base;
+      }
+
+      async function fetchFromGitHub() {
+        const { owner, repo, token } = state.config;
+        if (!owner || !repo || !token) {
+          $('setup-banner').classList.remove('hidden');
+          setSyncStatus('尚未設定 GitHub 連線');
+          render();
+          return;
+        }
+        $('setup-banner').classList.add('hidden');
+        state.syncing = true;
+        setSyncStatus('同步中...', true);
+
+        try {
+          const res = await fetch(apiUrl(true), {
+            cache: 'no-store',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28'
+            }
+          });
+
+          if (res.status === 404) {
+            state.sha = null;
+            state.data = { version: 1, base_currency: 'MOP', rates: { ...DEFAULT_RATES }, items: [] };
+            setSyncStatus('私有庫尚無 data.json（首次儲存將自動建立）');
+            toast('連線成功！新增第一筆資料後將自動建立 data.json', 'info');
+            render();
+            return;
+          }
+          if (res.status === 401 || res.status === 403) {
+            throw new Error('Token 無效或權限不足（請檢查 Contents 讀寫權限）');
+          }
+          if (!res.ok) throw new Error(`讀取失敗 (HTTP ${res.status})`);
+
+          const payload = await res.json();
+          state.sha = payload.sha;
+          const parsed = JSON.parse(base64ToUtf8(payload.content));
+          state.data = {
+            version: parsed.version || 1,
+            base_currency: parsed.base_currency || 'MOP',
+            rates: { ...DEFAULT_RATES, ...(parsed.rates || {}) },
+            items: Array.isArray(parsed.items) ? parsed.items : []
+          };
+          const nowStr = new Date().toLocaleTimeString('zh-Hant', { hour: '2-digit', minute: '2-digit' });
+          setSyncStatus(`已同步 (${nowStr})`);
+          render();
+        } catch (err) {
+          setSyncStatus('同步失敗');
+          toast(err.message || '讀取 GitHub 資料失敗', 'error');
+        } finally {
+          state.syncing = false;
+          $('icon-sync').classList.remove('animate-spin');
+        }
+      }
+
+      async function saveToGitHub(commitMsg) {
+        const { owner, repo, branch, token } = state.config;
+        if (!owner || !repo || !token) {
+          toast('請先完成 GitHub 連線設定', 'error');
+          openSettingsModal();
+          return false;
+        }
+
+        state.syncing = true;
+        setSyncStatus('寫入私有庫中...', true);
+
+        try {
+          const body = {
+            message: commitMsg,
+            content: utf8ToBase64(JSON.stringify(state.data, null, 2) + '\n'),
+            branch
+          };
+          if (state.sha) body.sha = state.sha;
+
+          const res = await fetch(apiUrl(false), {
+            method: 'PUT',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: 'application/vnd.github+json',
+              'Content-Type': 'application/json',
+              'X-GitHub-Api-Version': '2022-11-28'
+            },
+            body: JSON.stringify(body)
+          });
+
+          if (res.status === 409) {
+            toast('偵測到遠端資料已更新（衝突），正在為您重新同步，請再試一次。', 'error');
+            await fetchFromGitHub();
+            return false;
+          }
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson.message || `寫入失敗 (HTTP ${res.status})`);
+          }
+
+          const result = await res.json();
+          state.sha = result.content.sha;
+          const nowStr = new Date().toLocaleTimeString('zh-Hant', { hour: '2-digit', minute: '2-digit' });
+          setSyncStatus(`已儲存 (${nowStr})`);
+          toast('已同步至私有庫', 'success');
+          return true;
+        } catch (err) {
+          setSyncStatus('寫入失敗');
+          toast(err.message || '寫入失敗', 'error');
+          return false;
+        } finally {
+          state.syncing = false;
+          $('icon-sync').classList.remove('animate-spin');
+        }
+      }
+
+      // --- 畫面渲染 ---
+      function render() {
+        const baseCurr = state.data.base_currency || 'MOP';
+        document.querySelectorAll('.base-curr-label').forEach((el) => (el.textContent = baseCurr));
+
+        const items = state.data.items;
+        let monthlySum = 0;
+        let next30Sum = 0;
+        let urgentCount = 0;
+        let autoActiveCount = 0;
+        let onetimeActiveCount = 0;
+
+        items.forEach((item) => {
+          const days = calcDaysLeft(item.next_due_date);
+          if (item.status === 'active') {
+            if (item.auto_renew) {
+              autoActiveCount++;
+              monthlySum += monthlyEquivalent(item);
+            } else {
+              onetimeActiveCount++;
+            }
+            if (days >= 0 && days <= 30) next30Sum += toBaseCurrency(item.amount, item.currency);
+            if (days <= 7) urgentCount++;
+          }
+        });
+
+        $('stat-monthly').textContent = Math.round(monthlySum).toLocaleString();
+        $('stat-next30').textContent = Math.round(next30Sum).toLocaleString();
+        $('stat-urgent').textContent = urgentCount;
+        $('count-auto').textContent = autoActiveCount;
+        $('count-onetime').textContent = onetimeActiveCount;
+
+        // 分頁與搜尋篩選
+        const keyword = $('search-input').value.trim().toLowerCase();
+        const showInactive = $('toggle-inactive').checked;
+        const wantAuto = state.activeTab === 'auto';
+
+        const filtered = items
+          .filter((item) => Boolean(item.auto_renew) === wantAuto)
+          .filter((item) => showInactive || item.status === 'active')
+          .filter((item) => !keyword || item.name.toLowerCase().includes(keyword) || (item.notes || '').toLowerCase().includes(keyword))
+          .sort((a, b) => {
+            if (a.status === 'active' && b.status !== 'active') return -1;
+            if (a.status !== 'active' && b.status === 'active') return 1;
+            return calcDaysLeft(a.next_due_date) - calcDaysLeft(b.next_due_date);
+          });
+
+        const listEl = $('item-list');
+        if (!filtered.length) {
+          listEl.innerHTML = `
+            <div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-sm text-slate-500">
+              目前沒有符合條件的${wantAuto ? '自動續訂' : '單次到期'}項目，點擊右下角 <strong>+</strong> 快速新增。
+            </div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map((item) => {
+          const days = calcDaysLeft(item.next_due_date);
+          const isActive = item.status === 'active';
+          let badgeClass = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300';
+          let dayLabel = `剩餘 ${days} 天`;
+
+          if (!isActive) {
+            badgeClass = 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
+            dayLabel = item.status === 'cancelled' ? '已退訂' : '已過期';
+          } else if (days < 0) {
+            badgeClass = 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300';
+            dayLabel = `逾期 ${Math.abs(days)} 天`;
+          } else if (days === 0) {
+            badgeClass = 'bg-rose-600 text-white';
+            dayLabel = '今天到期';
+          } else if (days <= 3) {
+            badgeClass = 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300';
+          } else if (days <= 7) {
+            badgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300';
+          }
+
+          const hasAmount = Number(item.amount) > 0;
+          const amountHtml = hasAmount
+            ? `<div class="text-right">
+                 <p class="text-base font-bold">${Number(item.amount).toLocaleString()} <span class="text-xs font-medium text-slate-500">${escapeHtml(item.currency)}</span></p>
+                 ${item.currency !== baseCurr ? `<p class="text-[11px] text-slate-400">≈ ${Math.round(toBaseCurrency(item.amount, item.currency)).toLocaleString()} ${escapeHtml(baseCurr)}</p>` : ''}
+               </div>`
+            : `<p class="text-xs text-slate-400">無金額</p>`;
+
+          const urlHtml = item.cancel_url && isSafeHttpUrl(item.cancel_url)
+            ? `<a href="${escapeHtml(item.cancel_url)}" target="_blank" rel="noopener noreferrer" class="text-xs text-sky-600 dark:text-sky-400 hover:underline">管理/退訂 ↗</a>`
+            : '';
+
+          return `
+            <article class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 transition hover:border-sky-300 dark:hover:border-sky-800 ${isActive ? '' : 'opacity-60'}">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0 space-y-1">
+                  <div class="flex items-center flex-wrap gap-2">
+                    <h3 class="font-bold text-base truncate">${escapeHtml(item.name)}</h3>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      ${escapeHtml(CATEGORY_LABELS[item.category] || '其他')}
+                    </span>
+                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${badgeClass}">${dayLabel}</span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    到期日：<span class="font-mono font-medium text-slate-700 dark:text-slate-200">${escapeHtml(item.next_due_date)}</span>
+                    · ${escapeHtml(CYCLE_LABELS[item.billing_cycle] || '單次')}
+                    ${Array.isArray(item.notify_days) && item.notify_days.length ? ` · 提前 ${escapeHtml(item.notify_days.join('/'))} 天通知` : ''}
+                  </p>
+                  ${item.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 pt-0.5 break-all">${escapeHtml(item.notes)}</p>` : ''}
+                </div>
+                <div class="shrink-0 flex flex-col items-end gap-2">
+                  ${amountHtml}
+                  <div class="flex items-center gap-3">
+                    ${urlHtml}
+                    <button type="button" data-edit="${escapeHtml(item.id)}" class="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400">編輯</button>
+                  </div>
+                </div>
+              </div>
+            </article>`;
+        }).join('');
+      }
+
+      // --- Modal 控制 ---
+      function openItemModal(item = null) {
+        $('modal-item-title').textContent = item ? '編輯項目' : '新增項目';
+        $('field-id').value = item ? item.id : '';
+        $('field-name').value = item ? item.name : '';
+        $('field-renew').value = item ? String(Boolean(item.auto_renew)) : (state.activeTab === 'auto' ? 'true' : 'false');
+        $('field-due').value = item ? item.next_due_date : new Date().toISOString().slice(0, 10);
+        $('field-amount').value = item && item.amount ? item.amount : '';
+        $('field-currency').value = item ? item.currency : (state.data.base_currency || 'MOP');
+        $('field-cycle').value = item ? item.billing_cycle : (state.activeTab === 'auto' ? 'monthly' : 'one_time');
+        $('field-category').value = item ? item.category : (state.activeTab === 'auto' ? 'subscription' : 'warranty');
+        $('field-notify').value = item && Array.isArray(item.notify_days) ? item.notify_days.join(', ') : '30, 7, 1';
+        $('field-url').value = item ? (item.cancel_url || '') : '';
+        $('field-status').value = item ? (item.status || 'active') : 'active';
+        $('field-notes').value = item ? (item.notes || '') : '';
+        $('btn-delete-item').classList.toggle('hidden', !item);
+        $('modal-item').classList.remove('hidden');
+        $('field-name').focus();
+      }
+
+      function openSettingsModal() {
+        $('cfg-owner').value = state.config.owner || '';
+        $('cfg-repo').value = state.config.repo || 'sub-tracker-data';
+        $('cfg-path').value = state.config.path || 'data.json';
+        $('cfg-branch').value = state.config.branch || 'main';
+        $('cfg-token').value = state.config.token || '';
+        $('cfg-base-curr').value = state.data.base_currency || 'MOP';
+        $('cfg-rates').value = JSON.stringify(state.data.rates || DEFAULT_RATES);
+        $('modal-settings').classList.remove('hidden');
+      }
+
+      function closeModal(id) {
+        $(id).classList.add('hidden');
+      }
+
+      // --- 事件綁定 ---
+      function switchTab(tab) {
+        state.activeTab = tab;
+        const isAuto = tab === 'auto';
+        $('tab-auto').setAttribute('aria-selected', String(isAuto));
+        $('tab-onetime').setAttribute('aria-selected', String(!isAuto));
+        const activeCls = ['bg-white', 'dark:bg-slate-900', 'text-slate-900', 'dark:text-white', 'shadow-sm'];
+        const idleCls = ['text-slate-600', 'dark:text-slate-400'];
+        activeCls.forEach((c) => { $('tab-auto').classList.toggle(c, isAuto); $('tab-onetime').classList.toggle(c, !isAuto); });
+        idleCls.forEach((c) => { $('tab-auto').classList.toggle(c, !isAuto); $('tab-onetime').classList.toggle(c, isAuto); });
+        render();
+      }
+
+      $('tab-auto').addEventListener('click', () => switchTab('auto'));
+      $('tab-onetime').addEventListener('click', () => switchTab('onetime'));
+      $('search-input').addEventListener('input', render);
+      $('toggle-inactive').addEventListener('change', render);
+      $('btn-sync').addEventListener('click', fetchFromGitHub);
+      $('btn-add').addEventListener('click', () => openItemModal(null));
+      $('btn-settings').addEventListener('click', openSettingsModal);
+      $('btn-banner-settings').addEventListener('click', openSettingsModal);
+
+      $('btn-theme').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('st_theme', isDark ? 'dark' : 'light');
+      });
+
+      document.querySelectorAll('[data-close]').forEach((btn) => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+
+      $('field-renew').addEventListener('change', (e) => {
+        if (e.target.value === 'false') $('field-cycle').value = 'one_time';
+        else if ($('field-cycle').value === 'one_time') $('field-cycle').value = 'monthly';
+      });
+
+      $('item-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-edit]');
+        if (!btn) return;
+        const target = state.data.items.find((x) => x.id === btn.dataset.edit);
+        if (target) openItemModal(target);
+      });
+
+      $('form-item').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = $('field-id').value || `item_${Date.now()}`;
+        const notifyDays = $('field-notify').value
+          .split(',')
+          .map((s) => parseInt(s.trim(), 10))
+          .filter((n) => !Number.isNaN(n) && n >= 0)
+          .sort((a, b) => b - a);
+
+        const newItem = {
+          id,
+          name: $('field-name').value.trim(),
+          auto_renew: $('field-renew').value === 'true',
+          next_due_date: $('field-due').value,
+          amount: parseFloat($('field-amount').value) || 0,
+          currency: $('field-currency').value,
+          billing_cycle: $('field-cycle').value,
+          category: $('field-category').value,
+          notify_days: notifyDays.length ? notifyDays : [7, 1],
+          cancel_url: $('field-url').value.trim(),
+          status: $('field-status').value,
+          notes: $('field-notes').value.trim()
+        };
+
+        const idx = state.data.items.findIndex((x) => x.id === id);
+        if (idx >= 0) state.data.items[idx] = newItem;
+        else state.data.items.push(newItem);
+
+        $('btn-save-item').disabled = true;
+        const ok = await saveToGitHub(`${idx >= 0 ? 'Update' : 'Add'} item: ${newItem.name}`);
+        $('btn-save-item').disabled = false;
+        if (ok) {
+          closeModal('modal-item');
+          render();
+        }
+      });
+
+      $('btn-delete-item').addEventListener('click', async () => {
+        const id = $('field-id').value;
+        if (!id || !confirm('確定要永久刪除此項目嗎？')) return;
+        const target = state.data.items.find((x) => x.id === id);
+        state.data.items = state.data.items.filter((x) => x.id !== id);
+        const ok = await saveToGitHub(`Delete item: ${target ? target.name : id}`);
+        if (ok) {
+          closeModal('modal-item');
+          render();
+        }
+      });
+
+      $('form-settings').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        let parsedRates = state.data.rates;
+        try {
+          parsedRates = JSON.parse($('cfg-rates').value);
+        } catch {
+          toast('匯率表 JSON 格式錯誤，請檢查雙引號與逗號', 'error');
+          return;
+        }
+
+        const prevToken = state.config.token;
+        saveConfig({
+          owner: $('cfg-owner').value.trim(),
+          repo: $('cfg-repo').value.trim(),
+          path: $('cfg-path').value.trim(),
+          branch: $('cfg-branch').value.trim() || 'main',
+          token: $('cfg-token').value.trim()
+        });
+
+        const currChanged = state.data.base_currency !== $('cfg-base-curr').value || JSON.stringify(state.data.rates) !== JSON.stringify(parsedRates);
+        closeModal('modal-settings');
+
+        if (!prevToken || !state.sha) {
+          await fetchFromGitHub();
+        } else if (currChanged) {
+          state.data.base_currency = $('cfg-base-curr').value;
+          state.data.rates = parsedRates;
+          await saveToGitHub('Update base currency and exchange rates');
+          render();
+        } else {
+          await fetchFromGitHub();
+        }
+      });
+
+      $('btn-clear-cfg').addEventListener('click', () => {
+        if (!confirm('確定清除本機儲存的 GitHub Token 與連線設定？')) return;
+        localStorage.removeItem('st_gh_config');
+        state.config = loadConfig();
+        state.sha = null;
+        state.data.items = [];
+        closeModal('modal-settings');
+        fetchFromGitHub();
+        toast('已清除本機憑證', 'info');
+      });
+
+      // 啟動
+      fetchFromGitHub();
+    })();
+  </script>
+</body>
+</html>
