@@ -8,7 +8,6 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>訂閱與到期追蹤</title>
   <link rel="manifest" href="./manifest.json" />
-  <!-- 若需要清晰的 iOS 桌面圖示，請在同目錄補上 180x180 的 icon-180.png -->
   <link rel="apple-touch-icon" href="./icon-180.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -23,7 +22,7 @@
   <!-- Toast 通知容器 -->
   <div id="toast-container" aria-live="polite" class="fixed top-[calc(1rem+env(safe-area-inset-top))] right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- 頂部導覽列（已含 iPhone 動態島安全區域內距） -->
+  <!-- 頂部導覽列 -->
   <header class="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-white/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200 dark:border-slate-800">
     <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -59,15 +58,20 @@
 
   <main class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
 
-    <!-- 未設定引導橫幅 -->
+    <!-- 未設定引導橫幅（含新裝置一鍵匯入配對碼入口） -->
     <section id="setup-banner" class="hidden rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="text-sm text-amber-900 dark:text-amber-200">
         <p class="font-semibold">尚未設定 GitHub 私有庫連線</p>
-        <p class="text-xs mt-0.5 opacity-90">請點擊「設定」填入帳號、私有庫名稱與 Fine-grained PAT 以同步資料。</p>
+        <p class="text-xs mt-0.5 opacity-90">可手動填入帳號與 PAT，或直接貼上由電腦產生的「加密配對碼」完成跨裝置同步。</p>
       </div>
-      <button id="btn-banner-settings" type="button" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium shrink-0">
-        立即設定
-      </button>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-banner-import" type="button" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium">
+          匯入配對碼
+        </button>
+        <button id="btn-banner-settings" type="button" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium">
+          手動設定
+        </button>
+      </div>
     </section>
 
     <!-- 匯率缺失或排程逾時警示橫幅 -->
@@ -89,7 +93,7 @@
       </article>
     </section>
 
-    <!-- 排程狀態列（當 data.json 有 meta.last_checked_at 時顯示） -->
+    <!-- 排程狀態列 -->
     <div id="cron-meta-bar" class="hidden text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between px-1">
       <span id="cron-meta-text"></span>
     </div>
@@ -140,7 +144,6 @@
       <form id="form-item" class="space-y-4">
         <input type="hidden" id="field-id" />
 
-        <!-- 必填區（3 欄位） -->
         <div class="space-y-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800">
           <div>
             <label for="field-name" class="block text-xs font-semibold mb-1">項目名稱 <span class="text-rose-500">*</span></label>
@@ -163,7 +166,6 @@
           </div>
         </div>
 
-        <!-- 手動填寫訂閱網站 -->
         <div>
           <label for="field-url" class="block text-xs font-semibold mb-1">訂閱網站 / 管理與退訂網址（選填）</label>
           <input id="field-url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="例如：netflix.com/account 或 https://..."
@@ -171,7 +173,6 @@
           <p class="text-[11px] text-slate-500 mt-1">免打 https://，儲存時自動補全並顯示於卡片，方便一鍵前往退訂。</p>
         </div>
 
-        <!-- 金額與週期 -->
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
             <label for="field-amount" class="block text-xs font-medium text-slate-500 mb-1">金額（選填）</label>
@@ -213,7 +214,7 @@
           </div>
           <div>
             <label for="field-notify" class="block text-xs font-medium text-slate-500 mb-1">提前寄信天數</label>
-            <input id="field-notify" type="text" value="30, 7, 1" placeholder="30, 7, 1"
+            <input id="field-notify" type="text" value="7, 1" placeholder="7, 1"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
           </div>
           <div class="col-span-2 sm:col-span-1">
@@ -253,16 +254,32 @@
         <button type="button" data-close="modal-settings" aria-label="關閉設定視窗" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
       </div>
 
+      <!-- 跨裝置加密配對快捷列 -->
+      <div class="mb-4 p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="text-xs text-sky-900 dark:text-sky-200">
+          <p class="font-semibold">跨裝置安全同步（AES-256 加密配對碼）</p>
+          <p class="opacity-85 mt-0.5">密文不經公開庫，僅供傳送至手機快速帶入設定。</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-open-export" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-800 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50">
+            匯出配對碼
+          </button>
+          <button id="btn-open-import" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white">
+            匯入配對碼
+          </button>
+        </div>
+      </div>
+
       <form id="form-settings" class="space-y-4">
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="cfg-owner" class="block text-xs font-semibold mb-1">GitHub 帳號</label>
-            <input id="cfg-owner" type="text" required placeholder="lawmengcowcow-prog"
+            <input id="cfg-owner" type="text" required autocomplete="off" autocapitalize="off" placeholder="your-username"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" />
           </div>
           <div>
             <label for="cfg-repo" class="block text-xs font-semibold mb-1">私有庫名稱</label>
-            <input id="cfg-repo" type="text" required placeholder="subcall-data"
+            <input id="cfg-repo" type="text" required autocomplete="off" autocapitalize="off" placeholder="your-private-repo"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" />
           </div>
         </div>
@@ -282,12 +299,22 @@
 
         <div>
           <label for="cfg-token" class="block text-xs font-semibold mb-1">Fine-grained PAT（僅存於本機瀏覽器）</label>
-          <input id="cfg-token" type="password" required placeholder="github_pat_..."
-            class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" />
+          <div class="flex items-center gap-1.5">
+            <input id="cfg-token" type="password" required autocomplete="off" placeholder="github_pat_..."
+              class="w-full min-w-0 px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900" />
+            <button id="btn-toggle-pat" type="button" aria-label="顯示或隱藏 PAT" title="顯示/隱藏"
+              class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0">
+              顯示
+            </button>
+            <button id="btn-copy-pat" type="button" aria-label="複製 PAT" title="複製 PAT"
+              class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0">
+              複製
+            </button>
+          </div>
           <p class="text-[11px] text-slate-500 mt-1">權限只需勾選目標私有庫的 Repository permissions → Contents (Read and write)。</p>
         </div>
 
-        <!-- 獨立匯率設定區（免手打 JSON） -->
+        <!-- 獨立匯率設定區 -->
         <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
           <div class="flex items-center justify-between">
             <div>
@@ -319,12 +346,74 @@
     </div>
   </div>
 
+  <!-- Modal 3: 跨裝置加密配對碼（匯出 / 匯入） -->
+  <div id="modal-pair" role="dialog" aria-modal="true" aria-labelledby="modal-pair-title" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto p-5 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="modal-pair-title" class="text-lg font-bold">跨裝置加密配對</h2>
+        <button type="button" data-close="modal-pair" aria-label="關閉配對視窗" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+      </div>
+
+      <!-- 匯出區塊 -->
+      <form id="form-pair-export" class="hidden space-y-4">
+        <p class="text-xs text-slate-600 dark:text-slate-400">
+          系統會在本機使用 <strong class="text-slate-800 dark:text-slate-200">AES-256-GCM</strong> 將目前的 GitHub 連線設定加密成配對碼，不會上傳至公開庫。
+        </p>
+        <div>
+          <label for="pair-export-pass" class="block text-xs font-semibold mb-1">設定臨時配對密碼（至少 6 碼）</label>
+          <input id="pair-export-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="建議使用 6 碼以上英數組合"
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <button id="btn-gen-pair" type="submit" class="w-full py-2.5 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white disabled:opacity-50">
+          產生加密配對碼
+        </button>
+
+        <div id="pair-export-result" class="hidden space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center justify-between">
+            <label for="pair-export-output" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">已產生密文（可安全傳至手機）</label>
+            <button id="btn-copy-pair" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">
+              一鍵複製
+            </button>
+          </div>
+          <textarea id="pair-export-output" rows="4" readonly
+            class="w-full px-3 py-2 text-xs font-mono break-all rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none"></textarea>
+          <p class="text-[11px] text-amber-700 dark:text-amber-300">安全提醒：手機匯入成功後，請刪除聊天視窗或傳輸紀錄中的這段配對碼。</p>
+        </div>
+      </form>
+
+      <!-- 匯入區塊 -->
+      <form id="form-pair-import" class="hidden space-y-4">
+        <p class="text-xs text-slate-600 dark:text-slate-400">
+          貼上從電腦產生的 <span class="font-mono font-semibold">SUBCALL1:...</span> 配對碼並輸入同一組臨時密碼，系統會自動解密並連線私有庫。
+        </p>
+        <div>
+          <label for="pair-import-code" class="block text-xs font-semibold mb-1">加密配對碼</label>
+          <textarea id="pair-import-code" rows="4" required placeholder="貼上 SUBCALL1: 開頭的配對碼..."
+            class="w-full px-3 py-2 text-xs font-mono break-all rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+        </div>
+        <div>
+          <label for="pair-import-pass" class="block text-xs font-semibold mb-1">臨時配對密碼</label>
+          <input id="pair-import-pass" type="password" required autocomplete="off" placeholder="輸入匯出時設定的密碼"
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" data-close="modal-pair" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">取消</button>
+          <button id="btn-apply-pair" type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white disabled:opacity-50">
+            解密並連線
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     (() => {
       const CURRENCIES = ['MOP', 'HKD', 'USD', 'JPY', 'CNY', 'TWD'];
       const DEFAULT_RATES = { MOP: 1, HKD: 1.03, USD: 8.05, JPY: 0.053, CNY: 1.12, TWD: 0.25 };
       const CACHE_KEY = 'st_data_cache_v1';
       const CFG_KEY = 'st_gh_config';
+      const PAIR_PREFIX = 'SUBCALL1:';
+      const PBKDF2_ITERATIONS = 250000;
 
       const CATEGORY_LABELS = {
         subscription: '訂閱',
@@ -367,10 +456,10 @@
       function loadConfig() {
         try {
           return JSON.parse(localStorage.getItem(CFG_KEY) || 'null') || {
-            owner: '', repo: 'subcall-data', path: 'data.json', branch: 'main', token: ''
+            owner: '', repo: '', path: 'data.json', branch: 'main', token: ''
           };
         } catch {
-          return { owner: '', repo: 'subcall-data', path: 'data.json', branch: 'main', token: '' };
+          return { owner: '', repo: '', path: 'data.json', branch: 'main', token: '' };
         }
       }
 
@@ -397,7 +486,7 @@
             data
           }));
         } catch {
-          // 忽略瀏覽器無痕模式配額錯誤
+          // 忽略無痕模式儲存上限錯誤
         }
       }
 
@@ -411,18 +500,108 @@
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
       }
 
-      function utf8ToBase64(str) {
-        const bytes = new TextEncoder().encode(str);
+      function bytesToBase64(bytes) {
         let binary = '';
         for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
         return btoa(binary);
       }
 
-      function base64ToUtf8(b64) {
+      function base64ToBytes(b64) {
         const binary = atob(b64.replace(/\s/g, ''));
         const bytes = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        return new TextDecoder().decode(bytes);
+        return bytes;
+      }
+
+      function utf8ToBase64(str) {
+        return bytesToBase64(new TextEncoder().encode(str));
+      }
+
+      function base64ToUtf8(b64) {
+        return new TextDecoder().decode(base64ToBytes(b64));
+      }
+
+      async function copyTextSafe(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+        return false;
+      }
+
+      // --- AES-256-GCM 跨裝置加密配對 ---
+      async function deriveAesKey(password, salt) {
+        if (!window.crypto || !window.crypto.subtle) {
+          throw new Error('目前瀏覽器環境不支援加密（請確認網址為 HTTPS）');
+        }
+        const keyMaterial = await crypto.subtle.importKey(
+          'raw',
+          new TextEncoder().encode(password),
+          'PBKDF2',
+          false,
+          ['deriveKey']
+        );
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+          keyMaterial,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      }
+
+      async function encryptPairingPayload(cfgObj, password) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await deriveAesKey(password, salt);
+        const plainBytes = new TextEncoder().encode(JSON.stringify(cfgObj));
+        const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plainBytes);
+        const cipherBytes = new Uint8Array(cipherBuf);
+
+        const combined = new Uint8Array(16 + 12 + cipherBytes.length);
+        combined.set(salt, 0);
+        combined.set(iv, 16);
+        combined.set(cipherBytes, 28);
+        return PAIR_PREFIX + bytesToBase64(combined);
+      }
+
+      async function decryptPairingPayload(codeText, password) {
+        const compact = String(codeText || '').replace(/\s+/g, '');
+        if (!compact.startsWith(PAIR_PREFIX)) {
+          throw new Error('配對碼格式不正確（應以 SUBCALL1: 開頭）');
+        }
+        let combined;
+        try {
+          combined = base64ToBytes(compact.slice(PAIR_PREFIX.length));
+        } catch {
+          throw new Error('配對碼內容受損或不完整，請重新複製');
+        }
+        if (combined.length < 44) {
+          throw new Error('配對碼長度不足，請確認是否完整複製');
+        }
+        const salt = combined.slice(0, 16);
+        const iv = combined.slice(16, 28);
+        const cipherBytes = combined.slice(28);
+        const key = await deriveAesKey(password, salt);
+
+        let plainBuf;
+        try {
+          plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipherBytes);
+        } catch {
+          throw new Error('解密失敗：臨時密碼錯誤或配對碼被截斷');
+        }
+
+        const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+        if (!parsed.owner || !parsed.repo || !parsed.token) {
+          throw new Error('解密後的連線設定缺少必要欄位');
+        }
+        return {
+          owner: String(parsed.owner).trim(),
+          repo: String(parsed.repo).trim(),
+          path: String(parsed.path || 'data.json').trim(),
+          branch: String(parsed.branch || 'main').trim(),
+          token: String(parsed.token).trim()
+        };
       }
 
       function escapeHtml(str = '') {
@@ -495,7 +674,7 @@
         el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${colors[type] || colors.info}`;
         el.textContent = message;
         $('toast-container').appendChild(el);
-        setTimeout(() => el.remove(), 4000);
+        setTimeout(() => el.remove(), 4200);
       }
 
       function setSyncStatus(text, spinning = false) {
@@ -503,7 +682,7 @@
         $('icon-sync').classList.toggle('animate-spin', spinning);
       }
 
-      // --- GitHub API 讀寫（含原子寫入防假同步） ---
+      // --- GitHub API 讀寫 ---
       function apiUrl(withBust = false) {
         const { owner, repo, path, branch } = state.config;
         const encodedPath = path.split('/').map(encodeURIComponent).join('/');
@@ -563,11 +742,7 @@
           setSyncStatus(`已同步 (${nowStr})`);
           render();
         } catch (err) {
-          if (cached) {
-            setSyncStatus('離線或同步失敗（顯示上次快取）');
-          } else {
-            setSyncStatus('同步失敗');
-          }
+          setSyncStatus(cached ? '離線或同步失敗（顯示上次快取）' : '同步失敗');
           toast(err.message || '讀取 GitHub 資料失敗', 'error');
         } finally {
           state.syncing = false;
@@ -616,7 +791,6 @@
           }
 
           const result = await res.json();
-          // 僅在遠端確認寫入成功後才更新正式記憶體狀態與本機快取
           state.sha = result.content.sha;
           state.data = nextData;
           writeCache(state.data);
@@ -819,7 +993,7 @@
               <input data-rate-curr="${code}" type="number" step="0.0001" min="0.0001" required
                 value="${val}" ${isBase ? 'disabled' : ''}
                 class="w-full min-w-0 text-right text-xs font-mono bg-transparent focus:outline-none" />
-              <span class="text-[11px] text-slate-500 shrink-0 rate-base-suffix">${baseCurr}</span>
+              <span class="text-[11px] text-slate-500 shrink-0">${baseCurr}</span>
             </div>`;
         }).join('');
       }
@@ -852,7 +1026,7 @@
         $('field-currency').value = item ? item.currency : (state.data.base_currency || 'MOP');
         $('field-cycle').value = item ? item.billing_cycle : (state.activeTab === 'auto' ? 'monthly' : 'one_time');
         $('field-category').value = item ? item.category : (state.activeTab === 'auto' ? 'subscription' : 'warranty');
-        $('field-notify').value = item && Array.isArray(item.notify_days) ? item.notify_days.join(', ') : '30, 7, 1';
+        $('field-notify').value = item && Array.isArray(item.notify_days) ? item.notify_days.join(', ') : (state.activeTab === 'auto' ? '7, 1' : '30, 7, 1');
         $('field-url').value = item ? (item.cancel_url || '') : '';
         $('field-status').value = item ? (item.status || 'active') : 'active';
         $('field-notes').value = item ? (item.notes || '') : '';
@@ -863,10 +1037,12 @@
 
       function openSettingsModal() {
         $('cfg-owner').value = state.config.owner || '';
-        $('cfg-repo').value = state.config.repo || 'subcall-data';
+        $('cfg-repo').value = state.config.repo || '';
         $('cfg-path').value = state.config.path || 'data.json';
         $('cfg-branch').value = state.config.branch || 'main';
         $('cfg-token').value = state.config.token || '';
+        $('cfg-token').type = 'password';
+        $('btn-toggle-pat').textContent = '顯示';
         const baseCurr = state.data.base_currency || 'MOP';
         state.modalBaseCurr = baseCurr;
         $('cfg-base-curr').value = baseCurr;
@@ -874,8 +1050,40 @@
         $('modal-settings').classList.remove('hidden');
       }
 
+      function openPairModal(mode) {
+        const isExport = mode === 'export';
+        if (isExport) {
+          const curOwner = $('cfg-owner').value.trim() || state.config.owner;
+          const curRepo = $('cfg-repo').value.trim() || state.config.repo;
+          const curToken = $('cfg-token').value.trim() || state.config.token;
+          if (!curOwner || !curRepo || !curToken) {
+            toast('請先填妥 GitHub 帳號、私有庫名稱與 PAT 才能匯出配對碼', 'error');
+            return;
+          }
+        }
+        $('modal-pair-title').textContent = isExport ? '匯出加密配對碼' : '匯入加密配對碼';
+        $('form-pair-export').classList.toggle('hidden', !isExport);
+        $('form-pair-import').classList.toggle('hidden', isExport);
+        $('pair-export-pass').value = '';
+        $('pair-export-output').value = '';
+        $('pair-export-result').classList.add('hidden');
+        $('pair-import-code').value = '';
+        $('pair-import-pass').value = '';
+        $('modal-pair').classList.remove('hidden');
+        if (isExport) $('pair-export-pass').focus();
+        else $('pair-import-code').focus();
+      }
+
       function closeModal(id) {
         $(id).classList.add('hidden');
+        if (id === 'modal-pair') {
+          $('pair-export-pass').value = '';
+          $('pair-import-pass').value = '';
+        }
+        if (id === 'modal-settings') {
+          $('cfg-token').type = 'password';
+          $('btn-toggle-pat').textContent = '顯示';
+        }
       }
 
       // --- 事件綁定 ---
@@ -899,6 +1107,30 @@
       $('btn-add').addEventListener('click', () => openItemModal(null));
       $('btn-settings').addEventListener('click', openSettingsModal);
       $('btn-banner-settings').addEventListener('click', openSettingsModal);
+      $('btn-banner-import').addEventListener('click', () => openPairModal('import'));
+      $('btn-open-export').addEventListener('click', () => openPairModal('export'));
+      $('btn-open-import').addEventListener('click', () => openPairModal('import'));
+
+      $('btn-toggle-pat').addEventListener('click', () => {
+        const input = $('cfg-token');
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        $('btn-toggle-pat').textContent = showing ? '顯示' : '隱藏';
+      });
+
+      $('btn-copy-pat').addEventListener('click', async () => {
+        const val = $('cfg-token').value.trim();
+        if (!val) {
+          toast('目前沒有可複製的 PAT', 'info');
+          return;
+        }
+        try {
+          await copyTextSafe(val);
+          toast('已複製 PAT 至剪貼簿', 'success');
+        } catch {
+          toast('無法自動複製，請點擊「顯示」後手動選取複製', 'error');
+        }
+      });
 
       $('btn-theme').addEventListener('click', () => {
         const isDark = document.documentElement.classList.toggle('dark');
@@ -936,6 +1168,80 @@
         if (target) openItemModal(target);
       });
 
+      // --- 匯出加密配對碼 ---
+      $('form-pair-export').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const pass = $('pair-export-pass').value;
+        if (pass.length < 6) {
+          toast('臨時密碼長度至少需要 6 碼', 'error');
+          return;
+        }
+        const payload = {
+          owner: ($('cfg-owner').value || state.config.owner || '').trim(),
+          repo: ($('cfg-repo').value || state.config.repo || '').trim(),
+          path: ($('cfg-path').value || state.config.path || 'data.json').trim(),
+          branch: ($('cfg-branch').value || state.config.branch || 'main').trim(),
+          token: ($('cfg-token').value || state.config.token || '').trim()
+        };
+
+        $('btn-gen-pair').disabled = true;
+        $('btn-gen-pair').textContent = '加密中...';
+        try {
+          const code = await encryptPairingPayload(payload, pass);
+          $('pair-export-output').value = code;
+          $('pair-export-result').classList.remove('hidden');
+          $('pair-export-pass').value = '';
+          try {
+            await copyTextSafe(code);
+            toast('已產生加密配對碼並複製到剪貼簿', 'success');
+          } catch {
+            toast('已產生加密配對碼，請點擊「一鍵複製」', 'info');
+          }
+        } catch (err) {
+          toast(err.message || '加密失敗', 'error');
+        } finally {
+          $('btn-gen-pair').disabled = false;
+          $('btn-gen-pair').textContent = '產生加密配對碼';
+        }
+      });
+
+      $('btn-copy-pair').addEventListener('click', async () => {
+        const code = $('pair-export-output').value;
+        if (!code) return;
+        try {
+          await copyTextSafe(code);
+          toast('已複製配對碼', 'success');
+        } catch {
+          $('pair-export-output').select();
+          toast('請手動長按上方密文選取複製', 'info');
+        }
+      });
+
+      // --- 匯入加密配對碼 ---
+      $('form-pair-import').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = $('pair-import-code').value;
+        const pass = $('pair-import-pass').value;
+
+        $('btn-apply-pair').disabled = true;
+        $('btn-apply-pair').textContent = '解密中...';
+        try {
+          const decodedCfg = await decryptPairingPayload(code, pass);
+          saveConfig(decodedCfg);
+          state.sha = null;
+          clearCache();
+          closeModal('modal-pair');
+          closeModal('modal-settings');
+          toast('配對成功！正在同步私有庫資料...', 'success');
+          await fetchFromGitHub();
+        } catch (err) {
+          toast(err.message || '配對解密失敗', 'error');
+        } finally {
+          $('btn-apply-pair').disabled = false;
+          $('btn-apply-pair').textContent = '解密並連線';
+        }
+      });
+
       $('form-item').addEventListener('submit', async (e) => {
         e.preventDefault();
         const urlCheck = normalizeWebsiteUrl($('field-url').value);
@@ -967,7 +1273,6 @@
           notes: $('field-notes').value.trim()
         };
 
-        // 操作深拷貝副本，確認遠端寫入成功才更新畫面
         const nextData = cloneData(state.data);
         const idx = nextData.items.findIndex((x) => x.id === id);
         if (idx >= 0) nextData.items[idx] = newItem;
@@ -1029,7 +1334,6 @@
 
         saveConfig(nextCfg);
 
-        // 若目標倉庫或憑證改變，強制清快取並重新拉取，嚴禁拿舊 sha 覆蓋新倉庫
         if (connChanged || !state.sha) {
           state.sha = null;
           clearCache();
